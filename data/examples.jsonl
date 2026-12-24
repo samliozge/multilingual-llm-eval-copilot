@@ -1,0 +1,12 @@
+{"id": "ex_001", "group_id": "grp_001", "language": "en", "query": "Schedule a meeting tomorrow at 3 PM", "expected": {"tool": "create_event", "arguments": {"title": "meeting", "date": "tomorrow", "time": "15:00"}}}
+{"id": "ex_002", "group_id": "grp_001", "language": "tr", "query": "Yarın saat 15.00 için toplantı oluştur", "expected": {"tool": "create_event", "arguments": {"title": "toplantı", "date": "tomorrow", "time": "15:00"}}}
+{"id": "ex_003", "group_id": "grp_001", "language": "mixed", "query": "Yarın 15.00'e bir meeting oluştur", "expected": {"tool": "create_event", "arguments": {"title": "meeting", "date": "tomorrow", "time": "15:00"}}}
+{"id": "ex_004", "group_id": "grp_002", "language": "en", "query": "Remind me to call mom tonight", "expected": {"tool": "create_reminder", "arguments": {"text": "call mom", "date": "today", "time": "evening"}}}
+{"id": "ex_005", "group_id": "grp_002", "language": "tr", "query": "Bu akşam annemi aramayı hatırlat", "expected": {"tool": "create_reminder", "arguments": {"text": "annemi ara", "date": "today", "time": "evening"}}}
+{"id": "ex_006", "group_id": "grp_002", "language": "mixed", "query": "Bu akşam annemi aramayı remind et", "expected": {"tool": "create_reminder", "arguments": {"text": "annemi ara", "date": "today", "time": "evening"}}}
+{"id": "ex_007", "group_id": "grp_003", "language": "en", "query": "What do I have on Friday?", "expected": {"tool": "list_events", "arguments": {"date": "friday"}}}
+{"id": "ex_008", "group_id": "grp_003", "language": "tr", "query": "Cuma günü ne var?", "expected": {"tool": "list_events", "arguments": {"date": "friday"}}}
+{"id": "ex_009", "group_id": "grp_003", "language": "mixed", "query": "Cuma günü hangi meeting'lerim var?", "expected": {"tool": "list_events", "arguments": {"date": "friday"}}}
+{"id": "ex_010", "group_id": "grp_004", "language": "en", "query": "Add a meeting tomorrow at three", "expected": {"tool": "ask_clarification", "arguments": {"missing": ["am_pm"]}}}
+{"id": "ex_011", "group_id": "grp_004", "language": "tr", "query": "Yarın saat üçe toplantı ekle", "expected": {"tool": "ask_clarification", "arguments": {"missing": ["am_pm"]}}}
+{"id": "ex_012", "group_id": "grp_004", "language": "mixed", "query": "Yarın saat üçe meeting ekle", "expected": {"tool": "ask_clarification", "arguments": {"missing": ["am_pm"]}}}
