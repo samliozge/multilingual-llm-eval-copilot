@@ -1,7 +1,5 @@
 """LLM baseline agent served by a local Ollama model."""
 
-import re
-
 import ollama
 
 SYSTEM_PROMPT = """You are a calendar and reminder assistant.
@@ -21,12 +19,17 @@ Rules:
 - Write dates as lowercase English words: "today", "tomorrow", "friday".
 """
 
-THINK_BLOCK = re.compile(r"<think>.*?</think>", re.DOTALL)
+
+def strip_thinking(text: str) -> str:
+    """Drop any reasoning text that ends with </think>, with or without <think>."""
+    if "</think>" in text:
+        text = text.rsplit("</think>", 1)[1]
+    return text.strip()
 
 
-def make_llm_agent(model: str, client=None):
+def make_llm_agent(model: str, client=None, timeout_s: float = 60):
     """Return a function query -> raw text, so it plugs into run_model."""
-    client = client or ollama.Client()
+    client = client or ollama.Client(timeout=timeout_s)
 
     def agent(query: str) -> str:
         response = client.chat(
@@ -38,6 +41,6 @@ def make_llm_agent(model: str, client=None):
             think=False,
             options={"temperature": 0},
         )
-        return THINK_BLOCK.sub("", response.message.content).strip()
+        return strip_thinking(response.message.content)
 
     return agent

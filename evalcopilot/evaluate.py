@@ -1,6 +1,8 @@
 """Run a model over examples and summarize the results by language."""
 
+import statistics
 import sys
+import time
 from collections import defaultdict
 from typing import Callable
 
@@ -12,11 +14,21 @@ from evalcopilot.scoring import score_output
 def run_model(
     examples: list[Example], model: Callable[[str], str], model_id: str
 ) -> list[PredictionRecord]:
-    return [score_output(ex, model(ex.query), model_id) for ex in examples]
+    """Call the model on every example, timing each call."""
+    records = []
+    for i, ex in enumerate(examples, start=1):
+        start = time.perf_counter()
+        raw = model(ex.query)
+        latency_ms = (time.perf_counter() - start) * 1000
+        record = score_output(ex, raw, model_id)
+        record.latency_ms = round(latency_ms, 1)
+        records.append(record)
+        print(f"[{i}/{len(examples)}] {ex.id} {latency_ms:.0f} ms", file=sys.stderr)
+    return records
 
 
 def summarize(records: list[PredictionRecord]) -> dict[str, dict[str, float]]:
-    """Tool accuracy and valid-JSON rate per language, plus overall."""
+    """Tool accuracy, valid-JSON rate and median latency per language, plus overall."""
     groups: dict[str, list[PredictionRecord]] = defaultdict(list)
     for r in records:
         groups[r.language].append(r)
@@ -26,21 +38,27 @@ def summarize(records: list[PredictionRecord]) -> dict[str, dict[str, float]]:
             "n": len(rs),
             "tool_accuracy": sum(r.tool_correct for r in rs) / len(rs),
             "valid_json_rate": sum(r.valid_json for r in rs) / len(rs),
+            "median_latency_ms": statistics.median(r.latency_ms for r in rs),
         }
         for lang, rs in groups.items()
     }
 
 
-if __name__ == "__main__":
-    from evalcopilot.baselines import keyword_baseline
-
-    examples = load_examples(sys.argv[1])
-    records = run_model(examples, keyword_baseline, model_id="keyword-baseline")
-    print(f"{'language':<10}{'n':>4}{'tool_acc':>10}{'json_ok':>10}")
+def print_report(records: list[PredictionRecord]) -> None:
+    print(f"{'language':<10}{'n':>4}{'tool_acc':>10}{'json_ok':>10}{'p50_ms':>10}")
     for lang, m in summarize(records).items():
-        print(f"{lang:<10}{m['n']:>4}{m['tool_accuracy']:>10.2f}{m['valid_json_rate']:>10.2f}")
+        print(
+            f"{lang:<10}{m['n']:>4}{m['tool_accuracy']:>10.2f}"
+            f"{m['valid_json_rate']:>10.2f}{m['median_latency_ms']:>10.0f}"
+        )
     print("\nErrors:")
     for r in records:
         if r.error_tags:
-            ex = next(e for e in examples if e.id == r.example_id)
-            print(f"  {r.example_id} [{r.language}] {ex.query!r} -> {r.predicted.tool} {r.error_tags}")
+            tool = r.predicted.tool if r.predicted else "-"
+            print(f"  {r.example_id} [{r.language}] -> {tool} {r.error_tags} raw={r.raw_output[:80]!r}")
+
+
+if __name__ == "__main__":
+    from evalcopilot.baselines import keyword_baseline
+
+    print_report(run_model(load_examples(sys.argv[1]), keyword_baseline, "keyword-baseline"))

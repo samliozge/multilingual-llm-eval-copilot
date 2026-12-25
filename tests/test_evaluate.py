@@ -17,3 +17,9 @@ def test_summarize_counts_correctly():
     assert summary["all"]["n"] == 12
     assert summary["all"]["tool_accuracy"] == 3 / 12
     assert summary["tr"]["valid_json_rate"] == 1.0
+
+
+def test_run_model_records_latency():
+    examples = load_examples("data/examples.jsonl")[:2]
+    records = run_model(examples, keyword_baseline, model_id="keyword")
+    assert all(r.latency_ms is not None and r.latency_ms >= 0 for r in records)

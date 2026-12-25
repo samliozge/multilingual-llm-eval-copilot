@@ -28,3 +28,9 @@ def test_agent_strips_think_block():
     client = FakeClient('<think>hmm</think>\n{"tool": "list_events", "arguments": {}}')
     agent = make_llm_agent("fake-model", client=client)
     assert agent("x") == '{"tool": "list_events", "arguments": {}}'
+
+
+def test_agent_strips_thinking_without_opening_tag():
+    client = FakeClient('Okay, the user asks about Friday...\n</think>\n\n{"tool": "list_events", "arguments": {}}')
+    agent = make_llm_agent("fake-model", client=client)
+    assert agent("x") == '{"tool": "list_events", "arguments": {}}'
