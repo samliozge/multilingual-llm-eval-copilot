@@ -4,10 +4,10 @@ from evalcopilot.contracts import Example
 from evalcopilot.scoring import score_output
 
 EXAMPLE = Example(
-    id="ex_012",
-    group_id="grp_004",
-    language="mixed",
-    query="Yarın saat üçe meeting ekle",
+    id="ex_013",
+    group_id="grp_005",
+    language="en",
+    query="Add a meeting tomorrow at eight",
     expected={"tool": "ask_clarification", "arguments": {"missing": ["am_pm"]}},
 )
 

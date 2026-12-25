@@ -14,9 +14,16 @@ Tools:
 - ask_clarification: {"missing": [str]}
 
 Rules:
-- If an hour could be morning or afternoon (for example "at five" or
-  "saat beşte"), use ask_clarification with {"missing": ["am_pm"]}.
-- Write dates as lowercase English words: "today", "tomorrow", "friday".
+- An event hour with no AM/PM or part-of-day word, in any language:
+  1 to 6 means afternoon ("at five", "saat beşte" -> 17:00);
+  7 to 11 is ambiguous ("at nine", "saat dokuzda"): use
+  ask_clarification with {"missing": ["am_pm"]}; 12 means 12:00.
+- Times like "17.00", "17:00", "5 PM", "akşam dokuzda" are clear. Do not ask.
+- A reminder with a part of day ("tonight", "bu akşam") needs no clock
+  time: use "morning", "afternoon" or "evening".
+- If an event has no time, or only "öğlen", ask for {"missing": ["time"]}.
+- Write event times as HH:MM. Write dates as lowercase English words:
+  "today", "tomorrow", "friday". "Tonight" is "today".
 """
 
 

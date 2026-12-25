@@ -20,7 +20,7 @@ def write_jsonl(path, rows):
 
 def test_real_dataset_is_valid():
     examples = load_examples("data/examples.jsonl")
-    assert len(examples) == 12
+    assert len(examples) == 15
 
 
 def test_bad_line_reports_line_number(tmp_path):
