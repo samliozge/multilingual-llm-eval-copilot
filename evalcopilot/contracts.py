@@ -21,6 +21,7 @@ class Example(BaseModel):
     language: Language
     query: str = Field(min_length=1)
     expected: ToolCall
+    rules: list[str] = Field(default_factory=list)  # guideline rules this example tests
 
 
 class PredictionRecord(BaseModel):
