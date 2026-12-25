@@ -11,7 +11,7 @@ if __name__ == "__main__":
     data_path, model = sys.argv[1], sys.argv[2]
     records = run_model(load_examples(data_path), make_llm_agent(model), model_id=model)
 
-    out = Path("results") / f"{model.replace(':', '_')}.jsonl"
+    out = Path("results") / f"{Path(data_path).stem}_{model.replace(':', '_')}.jsonl"    
     out.parent.mkdir(exist_ok=True)
     out.write_text("\n".join(r.model_dump_json() for r in records) + "\n", encoding="utf-8")
 
