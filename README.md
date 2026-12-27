@@ -87,9 +87,58 @@ python -m evalcopilot.error_report data/generated/dev.jsonl results/dev_qwen3.5_
 
 ## Architecture
 
-Three parts (training, inference, evaluation) connected only through files
-with fixed formats. Diagram, responsibilities, data flows and the reasons
-behind each choice: [docs/architecture.md](docs/architecture.md).
+Three parts, training, inference and evaluation, connected only through
+files with fixed formats. Solid boxes exist today; dashed boxes are planned.
+
+```mermaid
+flowchart LR
+    G[Annotation guidelines] --> GEN[Dataset generator]
+    GEN --> D[(Dataset<br/>train / dev / test)]
+    D -- train --> T[Fine-tuning<br/>Sprint 2]
+    T -.-> AG
+    U[User query] --> AG[Task agent]
+    AG --> CAL[Simulated calendar]
+    D -- dev / test --> EV[Evaluation + scoring]
+    AG --> EV
+    EV --> R[(Results store)]
+    R --> ER[Error report]
+    R --> CP[Evaluation copilot<br/>Sprint 3]
+    G --> CP
+    ER --> ENG[ML engineer]
+    CP --> ENG
+    ENG -. changes data or rules .-> G
+
+    classDef planned stroke-dasharray: 5 5
+    class T,CP planned
+
+    click G "https://github.com/samliozge/multilingual-llm-eval-copilot/blob/main/docs/annotation_guidelines.md"
+    click GEN "https://github.com/samliozge/multilingual-llm-eval-copilot/blob/main/scripts/generate_dataset.py"
+    click AG "https://github.com/samliozge/multilingual-llm-eval-copilot/blob/main/evalcopilot/llm_agent.py"
+    click CAL "https://github.com/samliozge/multilingual-llm-eval-copilot/blob/main/evalcopilot/calendar_tools.py"
+    click EV "https://github.com/samliozge/multilingual-llm-eval-copilot/blob/main/evalcopilot/evaluate.py"
+    click ER "https://github.com/samliozge/multilingual-llm-eval-copilot/blob/main/evalcopilot/error_report.py"
+```
+
+**Click a component** to open its code:
+
+| Component | What it does | Code |
+|---|---|---|
+| Annotation guidelines | Define the correct answer, rule by rule (R1–R14) | [annotation_guidelines.md](docs/annotation_guidelines.md) |
+| Data contracts | The shared formats every part reads and writes | [contracts.py](evalcopilot/contracts.py) |
+| Dataset generator | Turns rules and templates into labeled, split examples | [generate_dataset.py](scripts/generate_dataset.py) |
+| Dataset loader | Validates every line; reports the bad line number | [dataset.py](evalcopilot/dataset.py) |
+| Group split | Keeps translations of one request in one split | [split.py](evalcopilot/split.py) |
+| Keyword baseline | Simple rules: the bar the LLM must beat | [baselines.py](evalcopilot/baselines.py) |
+| Task agent | Query → tool call, on a local model via Ollama | [llm_agent.py](evalcopilot/llm_agent.py) |
+| Simulated calendar | Executes tool calls; refuses invalid ones | [calendar_tools.py](evalcopilot/calendar_tools.py) |
+| Scoring | Grades one output and tags its errors | [scoring.py](evalcopilot/scoring.py) |
+| Evaluation | Runs a model, times it, reports by language | [evaluate.py](evalcopilot/evaluate.py), [run_llm.py](evalcopilot/run_llm.py) |
+| Error report | Counts errors by guideline rule × language | [error_report.py](evalcopilot/error_report.py) |
+| Fine-tuning | Planned, Sprint 2 | — |
+| Evaluation copilot | Planned, Sprint 3 | — |
+
+Responsibilities, data flows, contracts and the trade-off behind each choice:
+[docs/architecture.md](docs/architecture.md).
 
 ## Project structure
 

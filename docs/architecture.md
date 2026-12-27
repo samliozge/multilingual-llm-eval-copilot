@@ -41,6 +41,13 @@ flowchart LR
 
     classDef planned stroke-dasharray: 5 5
     class T,A,CP planned
+
+    click G "https://github.com/samliozge/multilingual-llm-eval-copilot/blob/main/docs/annotation_guidelines.md"
+    click GEN "https://github.com/samliozge/multilingual-llm-eval-copilot/blob/main/scripts/generate_dataset.py"
+    click AG "https://github.com/samliozge/multilingual-llm-eval-copilot/blob/main/evalcopilot/llm_agent.py"
+    click CAL "https://github.com/samliozge/multilingual-llm-eval-copilot/blob/main/evalcopilot/calendar_tools.py"
+    click EV "https://github.com/samliozge/multilingual-llm-eval-copilot/blob/main/evalcopilot/evaluate.py"
+    click ER "https://github.com/samliozge/multilingual-llm-eval-copilot/blob/main/evalcopilot/error_report.py"
 ```
 
 The loop is closed by a person: the engineer reads the analysis and decides
