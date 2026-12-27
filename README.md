@@ -21,6 +21,69 @@ ML engineer needs to find out why:
 4. **Evaluation copilot** (planned) explains errors with evidence retrieved
    from the annotation guidelines and past results (RAG).
 
+## Use cases
+
+Who uses the finished system, where, and how. Everything below runs on one
+laptop: a local model, local files, no cloud service. Status tags show what
+works today and what is still planned.
+
+### 1. An ML engineer asks why the assistant is worse in one language
+
+**Who:** an ML engineer on a team that ships a multilingual assistant.
+**Where:** at their desk, after a nightly evaluation run.
+
+They ask the evaluation copilot: *"Why do Turkish reminders score lower
+than English ones?"* The copilot computes the numbers with tools, retrieves
+the matching guideline rule and past error examples, and answers with
+evidence:
+
+> Turkish and mixed reminders usually get the right tool but the wrong
+> `text`. Some are translated into English ("Yarın sabah süt almayı
+> hatırlat" → "Milk to buy tomorrow morning"); others copy the whole
+> command ("Kirayı ödemeyi hatırlat"). Rule R4 says the text is a short
+> phrase in the query's language. [R4; examples gen_026_tr, gen_024_mixed,
+> gen_027_tr]
+
+The engineer decides the fix, for example adding Turkish reminder examples
+to the training data. The copilot suggests; it never changes the model.
+
+*Today: the error report gives the counts by rule and language. The copilot
+that writes the explanation is planned (Sprint 3).*
+
+### 2. A language engineer changes a labeling rule
+
+**Who:** a language engineer or linguist who owns the labeling rules.
+**Where:** reviewing model errors with a native speaker's eye.
+
+They notice that "saat üçte" (at three) is not ambiguous in Turkish: it means
+15:00. They update rule R5 in the guidelines and record why in the decision
+log. The generator rebuilds the dataset from the new rule, and the error
+report shows which rule and language each remaining error belongs to.
+
+*Today: works end to end. This exact change was made during development
+(guidelines v0.3).*
+
+### 3. A model owner decides whether a new model can ship
+
+**Who:** the person who approves a model before release.
+**Where:** a release review, before the fine-tuned model replaces the
+baseline.
+
+They run the baseline and the fine-tuned model on the locked test set, with
+the same scoring code, and compare them side by side: tool accuracy, valid
+JSON, latency, and errors by rule × language. The question is not only
+"is the average better?" but "did any language or rule get worse?"
+
+*Today: the comparison runs for the baseline models. Fine-tuning and the
+locked-test comparison are planned (Sprint 2).*
+
+### And the end user
+
+The person on the other side types or says *"Yarın saat üçe toplantı ekle"*
+and the task agent creates the event at 15:00, or asks back when the time is
+truly unclear ("at eight": morning or evening?). In this project their
+calendar is simulated, so the agent can be tested safely.
+
 ## What works now
 
 | Component | File |
