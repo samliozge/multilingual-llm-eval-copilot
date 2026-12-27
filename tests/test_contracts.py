@@ -1,3 +1,5 @@
+"""Contract tests: valid data passes, invalid data is rejected."""
+
 import pytest
 from pydantic import ValidationError
 

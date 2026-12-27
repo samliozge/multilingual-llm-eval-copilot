@@ -1,4 +1,13 @@
-"""Score one raw model output against one labeled example."""
+"""Score one raw model output against one labeled example.
+
+An LLM returns plain text. Scoring asks four questions in order and tags
+each failure, so errors can later be counted by type:
+
+    1. Is it valid JSON?            no -> "invalid_json"
+    2. Does it fit the tool schema? no -> "schema_error"
+    3. Is it the right tool?        no -> "wrong_tool"
+    4. Are the arguments right?     no -> "wrong_arguments"
+"""
 
 import json
 
@@ -8,7 +17,17 @@ from evalcopilot.contracts import Example, PredictionRecord, ToolCall
 
 
 def score_output(example: Example, raw_output: str, model_id: str) -> PredictionRecord:
-    """Parse the model's raw text and compare it with the expected tool call."""
+    """Parse the model's raw text and compare it with the expected tool call.
+
+    Args:
+        example: The labeled example the model answered.
+        raw_output: The model's text, exactly as returned.
+        model_id: Name of the model, stored in the record.
+
+    Returns:
+        A PredictionRecord with the parse result and error tags.
+        latency_ms is left empty: the caller measures it.
+    """
     try:
         data = json.loads(raw_output)
         valid_json = True
@@ -24,11 +43,14 @@ def score_output(example: Example, raw_output: str, model_id: str) -> Prediction
         try:
             predicted = ToolCall.model_validate(data)
         except ValidationError:
+            # Valid JSON, but not our format (e.g. an unknown tool name).
             error_tags.append("schema_error")
 
     tool_correct = predicted is not None and predicted.tool == example.expected.tool
     if predicted is not None and not tool_correct:
         error_tags.append("wrong_tool")
+    # Exact match for now: "Meeting" vs "meeting" counts as wrong.
+    # A per-argument, case-insensitive metric is the next step.
     if tool_correct and predicted.arguments != example.expected.arguments:
         error_tags.append("wrong_arguments")
 

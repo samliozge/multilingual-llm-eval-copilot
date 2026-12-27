@@ -1,3 +1,5 @@
+"""Simulated calendar tests: valid calls work, invalid calls change nothing."""
+
 from evalcopilot.calendar_tools import SimulatedCalendar
 from evalcopilot.contracts import ToolCall
 

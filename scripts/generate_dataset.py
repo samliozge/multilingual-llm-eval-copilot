@@ -10,7 +10,7 @@ import json
 import random
 from pathlib import Path
 
-SEED = 13
+SEED = 13  # fixed seed: the same script always produces the same data
 OUT_DIR = Path("data/generated")
 SPLIT_FRACTIONS = {"train": 0.6, "dev": 0.2, "test": 0.2}
 
@@ -36,16 +36,28 @@ TASKS = [("call mom", "annemi ara", "annemi aramayı"),
          ("pay rent", "kirayı öde", "kirayı ödemeyi")]
 
 
-def event(title, date, time):
+def event(title: str, date: str, time: str) -> dict:
+    """Expected output for an event the agent should create."""
     return {"tool": "create_event", "arguments": {"title": title, "date": date, "time": time}}
 
 
-def ask(field):
+def ask(field: str) -> dict:
+    """Expected output when the agent should ask for a missing field."""
     return {"tool": "ask_clarification", "arguments": {"missing": [field]}}
 
 
-def bare_hour_label(hour):
-    """R5: 1-6 -> afternoon, 7-11 -> ask, 12 -> noon."""
+def bare_hour_label(hour: int) -> str | None:
+    """Label a bare event hour (no AM/PM or part-of-day word), rule R5.
+
+    1-6 means afternoon (meetings at 1-6 AM are rare), 7-11 is ambiguous
+    (both readings are common, so the agent must ask), 12 is noon.
+
+    Args:
+        hour: The spoken hour, 1 to 12.
+
+    Returns:
+        "HH:MM", or None when the agent should ask for AM/PM.
+    """
     if 1 <= hour <= 6:
         return f"{hour + 12:02d}:00"
     if hour == 12:
@@ -54,16 +66,22 @@ def bare_hour_label(hour):
 
 
 def make_groups():
-    """Yield (category, rules, [(language, query, expected), ...])."""
+    """Yield every group as (category, rules, members).
+
+    A group is one request in three languages: members is a list of
+    (language, query, expected). Each block below covers one guideline
+    rule, so every rule is tested systematically.
+    """
     # R5: bare hours 1-12, one group per hour.
     for hour in range(1, 13):
         date, date_en, date_tr = DATES[hour % len(DATES)]
         title_en, title_tr = TITLES[hour % len(TITLES)]
         time = bare_hour_label(hour)
-        if time:
-            exp = lambda t: event(t, date, time)
-        else:
-            exp = lambda t: ask("am_pm")
+
+        def exp(title: str) -> dict:
+            """Expected output for this hour, in the given language's title."""
+            return event(title, date, time) if time else ask("am_pm")
+
         yield "bare_hour", ["R5"], [
             ("en", f"Add a {title_en} {date_en} at {EN_HOUR[hour]}", exp(title_en)),
             ("tr", f"{date_tr} saat {TR_HOUR[hour]} {title_tr} ekle", exp(title_tr)),
@@ -107,8 +125,12 @@ def make_groups():
              ("tomorrow", "morning", "tomorrow morning", "Yarın sabah")]
     for task_en, task_tr, task_verb in TASKS:
         for date, part, en_when, tr_when in parts:
-            rem = lambda text: {"tool": "create_reminder",
-                                "arguments": {"text": text, "date": date, "time": part}}
+
+            def rem(text: str) -> dict:
+                """Expected reminder with the task text in the query's language (R4)."""
+                return {"tool": "create_reminder",
+                        "arguments": {"text": text, "date": date, "time": part}}
+
             yield "reminder", ["R3", "R7"], [
                 ("en", f"Remind me to {task_en} {en_when}", rem(task_en)),
                 ("tr", f"{tr_when} {task_verb} hatırlat", rem(task_tr)),
@@ -125,8 +147,13 @@ def make_groups():
         ]
 
 
-def stratified_group_split(groups, rng):
-    """Split groups per category so every split sees every category."""
+def stratified_group_split(groups: list[dict], rng: random.Random) -> dict[str, list[dict]]:
+    """Split whole groups into train/dev/test, category by category.
+
+    Splitting each category separately (stratification) guarantees that
+    every rule appears in every split, so the test set is never, say,
+    only list_events questions.
+    """
     by_cat = {}
     for g in groups:
         by_cat.setdefault(g["category"], []).append(g)
@@ -143,7 +170,8 @@ def stratified_group_split(groups, rng):
     return splits
 
 
-def main():
+def main() -> None:
+    """Build all groups, split them and write one JSONL file per split."""
     rng = random.Random(SEED)
     groups = []
     for i, (category, rules, members) in enumerate(make_groups(), start=1):

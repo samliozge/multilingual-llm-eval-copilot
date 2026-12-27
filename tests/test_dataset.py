@@ -1,3 +1,5 @@
+"""Dataset loader tests: the real dataset is valid and bad files fail clearly."""
+
 import json
 
 import pytest

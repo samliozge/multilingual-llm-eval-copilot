@@ -1,3 +1,6 @@
+"""LLM agent tests. A FakeClient stands in for Ollama (mocking),
+so these run in milliseconds without a model."""
+
 from types import SimpleNamespace
 
 from evalcopilot.llm_agent import make_llm_agent
@@ -31,6 +34,8 @@ def test_agent_strips_think_block():
 
 
 def test_agent_strips_thinking_without_opening_tag():
-    client = FakeClient('Okay, the user asks about Friday...\n</think>\n\n{"tool": "list_events", "arguments": {}}')
+    # Real qwen3:4b output shape: reasoning, a closing tag, then the answer.
+    reply = 'Okay, the user asks about Friday...\n</think>\n\n{"tool": "list_events", "arguments": {}}'
+    client = FakeClient(reply)
     agent = make_llm_agent("fake-model", client=client)
     assert agent("x") == '{"tool": "list_events", "arguments": {}}'

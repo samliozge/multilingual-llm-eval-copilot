@@ -1,3 +1,5 @@
+"""Split tests: no leakage, no lost examples, reproducible."""
+
 from evalcopilot.dataset import load_examples
 from evalcopilot.split import split_by_group
 

@@ -1,10 +1,25 @@
-"""A keyword-rule baseline. No ML: it sets the bar an LLM must beat."""
+"""A keyword-rule baseline.
+
+No ML at all: it sets the bar an LLM must beat. If an LLM cannot beat a
+few keyword rules, something is wrong with the LLM setup, not the rules.
+"""
 
 import json
 
 
 def keyword_baseline(query: str) -> str:
-    """Return a raw JSON string, like an LLM would."""
+    """Pick a tool by keywords and return it as a raw JSON string.
+
+    It returns text, like an LLM does, so the same scoring code can grade
+    both. It never extracts arguments and never asks for clarification:
+    those are exactly the abilities an LLM has to add.
+
+    Args:
+        query: The user's request.
+
+    Returns:
+        A JSON string such as '{"tool": "list_events", "arguments": {}}'.
+    """
     q = query.lower()
     if "remind" in q or "hatırlat" in q:
         tool = "create_reminder"

@@ -1,6 +1,6 @@
+"""Generator tests: R5 labels, disjoint splits, reproducible output."""
+
 import importlib.util
-import subprocess
-import sys
 
 from evalcopilot.dataset import load_examples
 

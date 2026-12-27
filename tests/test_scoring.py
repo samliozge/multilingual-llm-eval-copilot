@@ -1,3 +1,5 @@
+"""Scoring tests: one example, five kinds of model output."""
+
 import pytest
 
 from evalcopilot.contracts import Example
