@@ -53,6 +53,49 @@ flowchart LR
 The loop is closed by a person: the engineer reads the analysis and decides
 what to change. This is a deliberate human-in-the-loop choice.
 
+## ML pipeline
+
+The pipeline turns written labeling rules into a trained, measured model.
+The data layer is built; the training layer is planned for Sprint 2 and
+plugs into the same evaluation code the baselines already use.
+
+```mermaid
+flowchart LR
+    subgraph DATA["Data · done"]
+        direction LR
+        G[Guidelines<br/>rules R1–R14] --> GEN[Generator<br/>templates, seed 13]
+        GEN --> VAL[Validation<br/>pydantic contracts]
+        VAL --> SPL[Group split<br/>train / dev / test]
+    end
+    subgraph TRAIN["Training · planned, Sprint 2"]
+        direction LR
+        INS[Instruction data<br/>query → JSON target] --> LORA[LoRA fine-tuning<br/>MLX on the Mac]
+        LORA --> AD[Adapters<br/>small LoRA weights]
+        AD --> LOG[Experiment log<br/>config, loss, seed]
+    end
+    subgraph EVAL["Evaluation · baseline done"]
+        direction LR
+        BASE[Baseline<br/>rules + qwen3.5:4b] --> DEV[Dev runs<br/>pick the checkpoint]
+        DEV --> TEST[Locked test<br/>one final run]
+        TEST --> CMP[Comparison<br/>by rule × language]
+    end
+    SPL -- train split --> INS
+    AD -.-> DEV
+
+    classDef planned stroke-dasharray: 5 5
+    class INS,LORA,AD,LOG,DEV,TEST,CMP planned
+```
+
+| Step | Why it matters |
+|---|---|
+| Group split | Translations of one request never land in both train and test |
+| Instruction data | Each training example is the query plus the exact JSON the agent should output |
+| LoRA fine-tuning | Trains a small set of extra weights instead of the whole model: fits a 32 GB Mac |
+| Experiment log | Config, seed and loss saved with every run, so results can be reproduced |
+| Dev runs | Choose the checkpoint on dev; the test set is not used for decisions |
+| Locked test | One final run, so the reported number is not tuned to the test set |
+| Comparison | Baseline vs fine-tuned on the same code, by guideline rule and language |
+
 ## Responsibilities
 
 Each component does one job. What it does **not** do matters as much.
