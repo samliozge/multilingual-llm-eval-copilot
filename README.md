@@ -4,7 +4,7 @@ A calendar and reminder agent for **English, Turkish and code-switched
 Turkish-English** requests, and the tooling to measure, explain and improve
 its errors across languages.
 
-> **Status:** work in progress (Sprint 1 of 4). The evaluation pipeline and a
+> **Status:** work in progress (Sprint 1 of 4 done). The evaluation pipeline and a
 > local LLM baseline work today. Fine-tuning and the RAG copilot are planned.
 
 ## The problem
@@ -97,6 +97,8 @@ calendar is simulated, so the agent can be tested safely.
 | LLM agent on a local model (Ollama, `qwen3.5:4b`) | `evalcopilot/llm_agent.py` |
 | Per-language report with median latency | `evalcopilot/evaluate.py` |
 | Error report by guideline rule × language | `evalcopilot/error_report.py` |
+| Per-argument metric, format vs content errors | `evalcopilot/argument_metrics.py` |
+| Baseline report | `docs/baseline_report.md` |
 | Simulated calendar that executes tool calls | `evalcopilot/calendar_tools.py` |
 
 ## First results
@@ -117,12 +119,14 @@ What the errors show (train set):
   are spread evenly across languages.
 - **Turkish reminder text is often translated into English**
   ("Yarın sabah süt almayı hatırlat" → `"Milk to buy tomorrow morning"`).
-  An argument-level metric to measure this is the next step.
+  The per-argument metric shows it: reminder text is right in 3 of 3 English
+  requests but 1 of 8 Turkish and mixed ones, while `time` is right in 33 of 33.
 - With only 4 examples per language, an early run suggested the model was
   worse in Turkish. With 21 per language, that finding did not hold.
 
 These numbers come from small synthetic sets and describe the pipeline, not
-the model's general quality.
+the model's general quality. Full analysis:
+[docs/baseline_report.md](docs/baseline_report.md).
 
 ## Quickstart
 
@@ -146,6 +150,9 @@ python -m evalcopilot.run_llm data/generated/dev.jsonl qwen3.5:4b
 
 # Errors by guideline rule and language
 python -m evalcopilot.error_report data/generated/dev.jsonl results/dev_qwen3.5_4b.jsonl
+
+# Accuracy per argument and language
+python -m evalcopilot.argument_metrics data/generated/dev.jsonl results/dev_qwen3.5_4b.jsonl
 ```
 
 ## Architecture
@@ -197,6 +204,7 @@ flowchart LR
 | Scoring | Grades one output and tags its errors | [scoring.py](evalcopilot/scoring.py) |
 | Evaluation | Runs a model, times it, reports by language | [evaluate.py](evalcopilot/evaluate.py), [run_llm.py](evalcopilot/run_llm.py) |
 | Error report | Counts errors by guideline rule × language | [error_report.py](evalcopilot/error_report.py) |
+| Argument metric | Scores time, date, title and text separately | [argument_metrics.py](evalcopilot/argument_metrics.py) |
 | Fine-tuning | Planned, Sprint 2 | — |
 | Evaluation copilot | Planned, Sprint 3 | — |
 
@@ -231,7 +239,7 @@ learning/      small study examples (reinforcement learning basics)
 ## Roadmap
 
 - [x] Sprint 0 — architecture and setup
-- [ ] Sprint 1 — dataset and baseline agent (argument metric and baseline report left)
+- [x] Sprint 1 — dataset, baseline agent and [baseline report](docs/baseline_report.md)
 - [ ] Sprint 2 — LoRA fine-tuning on Apple silicon (MLX), baseline vs fine-tuned
 - [ ] Sprint 3 — RAG evaluation copilot with cited explanations
 - [ ] Sprint 4 — API, demo and documentation
