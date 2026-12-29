@@ -4,6 +4,10 @@ How well do keyword rules and a prompted local LLM handle calendar and
 reminder requests in English, Turkish and mixed Turkish-English, before any
 fine-tuning? This report sets the numbers Sprint 2 has to beat.
 
+> Measured on dataset v1 (`git checkout sprint-1`). Dataset v2 fixes a leak found
+> afterwards: the same reminder task could appear in train and dev. It did not
+> affect these numbers, because no model was trained yet.
+
 ## Summary
 
 - **Tool choice is a tie on train.** Keyword rules and `qwen3.5:4b` both pick

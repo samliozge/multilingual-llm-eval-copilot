@@ -1,4 +1,4 @@
-"""Generator tests: R5 labels, disjoint splits, reproducible output."""
+"""Generator tests: R5 labels, no leakage between splits, reproducible output."""
 
 import importlib.util
 
@@ -34,3 +34,29 @@ def test_generation_is_reproducible(tmp_path, monkeypatch):
     first = (tmp_path / "test.jsonl").read_text(encoding="utf-8")
     gen.main()
     assert (tmp_path / "test.jsonl").read_text(encoding="utf-8") == first
+
+
+def test_no_memorizable_answer_is_shared_between_splits(tmp_path, monkeypatch):
+    """Reminder tasks and bare hours in dev or test must be new to the model."""
+    monkeypatch.setattr(gen, "OUT_DIR", tmp_path)
+    gen.main()
+    seen = {}
+    for split in ("train", "dev", "test"):
+        for ex in load_examples(tmp_path / f"{split}.jsonl"):
+            keys = [ex.query]
+            if ex.expected.tool == "create_reminder":
+                keys.append(ex.expected.arguments["text"])
+            if ex.rules == ["R5"] and ex.language == "en":
+                hour = ex.query.split()[-1]
+                keys.append(f"hour {hour}")
+                assert split == "train" or hour not in ("five", "nine")
+            for key in keys:
+                assert seen.setdefault(key, split) == split, key
+
+
+def test_every_rule_is_in_every_split(tmp_path, monkeypatch):
+    monkeypatch.setattr(gen, "OUT_DIR", tmp_path)
+    gen.main()
+    rules = [{r for ex in load_examples(tmp_path / f"{s}.jsonl") for r in ex.rules}
+             for s in ("train", "dev", "test")]
+    assert rules[0] == rules[1] == rules[2]

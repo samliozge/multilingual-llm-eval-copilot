@@ -3,8 +3,8 @@
 The model runs on this Mac through Ollama: no internet and no paid API.
 The system prompt states the tools and the labeling rules from
 docs/annotation_guidelines.md. Its examples ("at five", "saat beşte",
-"saat dokuzda") are deliberately not in the dataset: putting dataset
-sentences in the prompt would leak the answers.
+"saat dokuzda") never appear in dev or test: the generator keeps those
+two hours in train, because an example in the prompt gives the answer away.
 """
 
 import ollama

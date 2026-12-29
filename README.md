@@ -90,7 +90,7 @@ calendar is simulated, so the agent can be tested safely.
 |---|---|
 | Data contracts (pydantic) | `evalcopilot/contracts.py` |
 | Annotation guidelines, rules R1–R14 | `docs/annotation_guidelines.md` |
-| Template-based dataset generator, 99 examples in 3 languages | `scripts/generate_dataset.py` |
+| Template-based dataset generator, 297 examples in 3 languages (v2) | `scripts/generate_dataset.py` |
 | Group-aware train / dev / test split (no paraphrase leakage) | `scripts/generate_dataset.py`, `evalcopilot/split.py` |
 | Output scoring with error tags | `evalcopilot/scoring.py` |
 | Keyword-rule baseline | `evalcopilot/baselines.py` |
@@ -102,6 +102,10 @@ calendar is simulated, so the agent can be tested safely.
 | Simulated calendar that executes tool calls | `evalcopilot/calendar_tools.py` |
 
 ## First results
+
+These are the Sprint 1 numbers, measured on **dataset v1** (git tag `sprint-1`).
+Dataset v2 is larger and has stricter splits; the baseline will be measured
+again on it before fine-tuning.
 
 Tool-selection accuracy on the generated **train** (63 examples) and **dev**
 (15 examples) sets. The **test** set is locked until the final comparison.

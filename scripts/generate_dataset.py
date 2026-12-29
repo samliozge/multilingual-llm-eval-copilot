@@ -12,7 +12,14 @@ from pathlib import Path
 
 SEED = 13  # fixed seed: the same script always produces the same data
 OUT_DIR = Path("data/generated")
-SPLIT_FRACTIONS = {"train": 0.6, "dev": 0.2, "test": 0.2}
+SPLIT_FRACTIONS = {"train": 0.5, "dev": 0.25, "test": 0.25}
+# Ids of dataset v2 start with "v2_", so a results file from v1 fails loudly
+# instead of being compared with the wrong examples.
+ID_PREFIX = "v2"
+# The system prompt in llm_agent.py shows these two hours as examples, so
+# they may only appear in train: in dev or test the answer would be given away.
+PROMPT_HOURS = {5, 9}
+BARE_HOUR_VARIANTS = 3  # different date and title for the same hour
 
 # Turkish hour words with the locative suffix ("saat üçte").
 TR_HOUR = {1: "birde", 2: "ikide", 3: "üçte", 4: "dörtte", 5: "beşte", 6: "altıda",
@@ -25,15 +32,31 @@ DATES = [("tomorrow", "tomorrow", "Yarın"), ("today", "today", "Bugün"),
          ("monday", "on Monday", "Pazartesi"), ("friday", "on Friday", "Cuma günü")]
 DAYS = [("monday", "Monday", "Pazartesi"), ("tuesday", "Tuesday", "Salı"),
         ("wednesday", "Wednesday", "Çarşamba"), ("thursday", "Thursday", "Perşembe"),
-        ("friday", "Friday", "Cuma")]
+        ("friday", "Friday", "Cuma"), ("saturday", "Saturday", "Cumartesi"),
+        ("sunday", "Sunday", "Pazar")]
 
 # (English title, Turkish title). Mixed queries keep the English word (R4).
-TITLES = [("meeting", "toplantı"), ("call", "görüşme"), ("team sync", "ekip toplantısı")]
+TITLES = [("meeting", "toplantı"), ("call", "görüşme"), ("team sync", "ekip toplantısı"),
+          ("job interview", "iş görüşmesi"), ("dentist appointment", "dişçi randevusu"),
+          ("workout", "antrenman"), ("birthday party", "doğum günü partisi"),
+          ("parent meeting", "veli toplantısı")]
 
 # (English text, Turkish text label, Turkish verb in the "-mayı/-meyi" form)
 TASKS = [("call mom", "annemi ara", "annemi aramayı"),
          ("buy milk", "süt al", "süt almayı"),
-         ("pay rent", "kirayı öde", "kirayı ödemeyi")]
+         ("pay rent", "kirayı öde", "kirayı ödemeyi"),
+         ("water the plants", "çiçekleri sula", "çiçekleri sulamayı"),
+         ("take my pill", "ilacımı al", "ilacımı almayı"),
+         ("walk the dog", "köpeği gezdir", "köpeği gezdirmeyi"),
+         ("pay the electricity bill", "elektrik faturasını öde", "elektrik faturasını ödemeyi"),
+         ("take out the trash", "çöpü çıkar", "çöpü çıkarmayı"),
+         ("charge my phone", "telefonumu şarj et", "telefonumu şarj etmeyi"),
+         ("buy bread", "ekmek al", "ekmek almayı"),
+         ("reply to the email", "e-postaya cevap ver", "e-postaya cevap vermeyi"),
+         ("book a dentist appointment", "dişçiden randevu al", "dişçiden randevu almayı"),
+         ("pick up the package", "kargoyu al", "kargoyu almayı"),
+         ("lock the door", "kapıyı kilitle", "kapıyı kilitlemeyi"),
+         ("do the laundry", "çamaşırları yıka", "çamaşırları yıkamayı")]
 
 
 def event(title: str, date: str, time: str) -> dict:
@@ -68,25 +91,31 @@ def bare_hour_label(hour: int) -> str | None:
 def make_groups():
     """Yield every group as (category, rules, members).
 
-    A group is one request in three languages: members is a list of
-    (language, query, expected). Each block below covers one guideline
-    rule, so every rule is tested systematically.
+    members is a list of (language, query, expected). A group holds every
+    sentence whose answer could be memorized from another one: the three
+    languages of a request, all reminders about one task, and all requests
+    with one bare hour. Dev and test therefore ask for tasks and hours the
+    model has not seen in train. Each block covers one guideline rule.
     """
     # R5: bare hours 1-12, one group per hour.
     for hour in range(1, 13):
-        date, date_en, date_tr = DATES[hour % len(DATES)]
-        title_en, title_tr = TITLES[hour % len(TITLES)]
         time = bare_hour_label(hour)
-
-        def exp(title: str) -> dict:
-            """Expected output for this hour, in the given language's title."""
-            return event(title, date, time) if time else ask("am_pm")
-
-        yield "bare_hour", ["R5"], [
-            ("en", f"Add a {title_en} {date_en} at {EN_HOUR[hour]}", exp(title_en)),
-            ("tr", f"{date_tr} saat {TR_HOUR[hour]} {title_tr} ekle", exp(title_tr)),
-            ("mixed", f"{date_tr} saat {TR_HOUR[hour]} bir {title_en} ekle", exp(title_en)),
-        ]
+        if hour in PROMPT_HOURS:
+            category = "train_only"
+        else:
+            category = "bare_hour_clear" if time else "bare_hour_ambiguous"
+        members = []
+        for i in range(BARE_HOUR_VARIANTS):
+            date, date_en, date_tr = DATES[(hour + i) % len(DATES)]
+            title_en, title_tr = TITLES[(hour * BARE_HOUR_VARIANTS + i) % len(TITLES)]
+            exp_en = event(title_en, date, time) if time else ask("am_pm")
+            exp_tr = event(title_tr, date, time) if time else ask("am_pm")
+            members += [
+                ("en", f"Add a {title_en} {date_en} at {EN_HOUR[hour]}", exp_en),
+                ("tr", f"{date_tr} saat {TR_HOUR[hour]} {title_tr} ekle", exp_tr),
+                ("mixed", f"{date_tr} saat {TR_HOUR[hour]} bir {title_en} ekle", exp_en),
+            ]
+        yield category, ["R5"], members
 
     # R6, R9: marked times are never ambiguous.
     marked = [
@@ -96,19 +125,24 @@ def make_groups():
         ("20:00", "at 8 in the evening", "akşam saat sekizde", ["R6"]),
         ("10:00", "at 10 AM", "sabah onda", ["R6"]),
         ("23:00", "at 11 PM", "gece saat on birde", ["R6"]),
+        ("14:00", "at 2 in the afternoon", "öğleden sonra saat ikide", ["R6"]),
+        ("19:00", "at 7 PM", "akşam yedide", ["R6"]),
+        ("11:45", "at 11:45 AM", "saat 11.45'te", ["R6", "R9"]),
+        ("17:30", "at 5:30 PM", "saat 17.30'da", ["R6", "R9"]),
     ]
     for i, (time, en_time, tr_time, rules) in enumerate(marked):
         date, date_en, date_tr = DATES[i % len(DATES)]
         title_en, title_tr = TITLES[i % len(TITLES)]
-        yield "marked_time", rules, [
+        # Digital times ("15.00'te") are split on their own, so R9 is in every split.
+        yield "clock_time" if "R9" in rules else "marked_time", rules, [
             ("en", f"Schedule a {title_en} {date_en} {en_time}", event(title_en, date, time)),
             ("tr", f"{date_tr} {tr_time} {title_tr} oluştur", event(title_tr, date, time)),
             ("mixed", f"{date_tr} {tr_time} bir {title_en} oluştur", event(title_en, date, time)),
         ]
 
     # R8, R14: no usable time -> ask for it.
-    for i, (title_en, title_tr) in enumerate(TITLES[:2]):
-        date, date_en, date_tr = DATES[i]
+    for i, (title_en, title_tr) in enumerate(TITLES):
+        date, date_en, date_tr = DATES[i % len(DATES)]
         yield "missing_time", ["R8"], [
             ("en", f"Add a {title_en} {date_en}", ask("time")),
             ("tr", f"{date_tr} {title_tr} ekle", ask("time")),
@@ -124,6 +158,7 @@ def make_groups():
     parts = [("today", "evening", "tonight", "Bu akşam"),
              ("tomorrow", "morning", "tomorrow morning", "Yarın sabah")]
     for task_en, task_tr, task_verb in TASKS:
+        members = []
         for date, part, en_when, tr_when in parts:
 
             def rem(text: str) -> dict:
@@ -131,13 +166,14 @@ def make_groups():
                 return {"tool": "create_reminder",
                         "arguments": {"text": text, "date": date, "time": part}}
 
-            yield "reminder", ["R3", "R7"], [
+            members += [
                 ("en", f"Remind me to {task_en} {en_when}", rem(task_en)),
                 ("tr", f"{tr_when} {task_verb} hatırlat", rem(task_tr)),
                 ("mixed", f"{tr_when} {task_verb} remind et", rem(task_tr)),
             ]
+        yield "reminder", ["R3", "R4", "R7"], members
 
-    # list_events for weekdays.
+    # list_events for every day of the week.
     for date, day_en, day_tr in DAYS:
         exp = {"tool": "list_events", "arguments": {"date": date}}
         yield "list_events", ["R1"], [
@@ -152,12 +188,13 @@ def stratified_group_split(groups: list[dict], rng: random.Random) -> dict[str, 
 
     Splitting each category separately (stratification) guarantees that
     every rule appears in every split, so the test set is never, say,
-    only list_events questions.
+    only list_events questions. The "train_only" category goes to train.
     """
     by_cat = {}
     for g in groups:
         by_cat.setdefault(g["category"], []).append(g)
     splits = {name: [] for name in SPLIT_FRACTIONS}
+    splits["train"] += by_cat.pop("train_only", [])
     for cat in sorted(by_cat):
         items = by_cat[cat]
         rng.shuffle(items)
@@ -175,10 +212,11 @@ def main() -> None:
     rng = random.Random(SEED)
     groups = []
     for i, (category, rules, members) in enumerate(make_groups(), start=1):
-        gid = f"gen_{i:03d}"
-        rows = [{"id": f"{gid}_{lang}", "group_id": gid, "language": lang,
+        gid = f"{ID_PREFIX}_{i:03d}"
+        # Every group lists en, tr, mixed in turn: n // 3 numbers the variants.
+        rows = [{"id": f"{gid}_{n // 3 + 1}_{lang}", "group_id": gid, "language": lang,
                  "query": query, "expected": expected, "rules": rules}
-                for lang, query, expected in members]
+                for n, (lang, query, expected) in enumerate(members)]
         groups.append({"category": category, "rows": rows})
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
