@@ -49,8 +49,8 @@ def score_output(example: Example, raw_output: str, model_id: str) -> Prediction
     tool_correct = predicted is not None and predicted.tool == example.expected.tool
     if predicted is not None and not tool_correct:
         error_tags.append("wrong_tool")
-    # Exact match for now: "Meeting" vs "meeting" counts as wrong.
-    # A per-argument, case-insensitive metric is the next step.
+    # Strict on purpose: "Meeting" vs "meeting" counts as wrong here.
+    # argument_metrics.py separates format errors from content errors.
     if tool_correct and predicted.arguments != example.expected.arguments:
         error_tags.append("wrong_arguments")
 
